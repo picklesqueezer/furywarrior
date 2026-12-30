@@ -151,6 +151,8 @@ pre{background:var(--pale);padding:14px 16px;border-radius:4px;overflow-x:auto;f
 .q2{color:#4fdc3c}.q3{color:#5aa9ff}.q4{color:#c98bff}#gear a.n{text-decoration:none}#gear a.n:hover{text-decoration:underline}
 .sets{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 12px}.sets button{background:var(--pale);color:var(--ink);border:1px solid var(--track)}.sets button[aria-pressed=true]{background:var(--own);color:var(--ownink);border-color:var(--own)}
 #arm{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:28px;align-items:start}
+.tiptx,.tiptx *{cursor:help}.tipon .wowhead-tooltip,.tipon .wowhead-tooltip-powered{display:none!important}
+#itip{position:fixed;z-index:60;pointer-events:none;width:max-content;max-width:min(330px,calc(100vw - 16px));padding:8px 11px 9px;border:1px solid #a9adb8;border-radius:4px;background:#070c21f2;box-shadow:0 0 0 1px #000,0 6px 20px #000b;color:#fff;font:14px/1.4 Verdana,"DejaVu Sans",sans-serif;text-align:left}#itip[hidden]{display:none}#itip b{display:block;font-size:16px;font-weight:400}#itip .n2{color:#1eff00}#itip .n3{color:#4a9bff}#itip .n4{color:#c06bff}#itip .gr{color:#1eff00}#itip .go{color:#ffd100}#itip .dim{color:#a9adb8}#itip .two{display:flex;justify-content:space-between;gap:22px}
 #doll{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:1fr clamp(150px,27%,230px) 1fr;gap:0 10px;padding:14px;border:1px solid var(--fr);border-radius:6px;box-shadow:inset 0 0 0 3px #0a0605,inset 0 0 0 4px color-mix(in srgb,var(--fr) 60%,transparent);background:#0a0605;text-shadow:0 1px 3px #000,0 0 8px #000}
 #scn{position:absolute;inset:0;width:100%;height:100%;z-index:-1}#plate{grid-column:1/-1;text-align:center;margin-bottom:8px}#plate b{display:block;font:800 30px/1.1 Cinzel,Alegreya,Georgia,serif;color:#ffd36b}#plate span{font-size:15px;color:#ecdcc0}
 .col{display:grid;gap:8px;align-content:start}.wp{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
@@ -696,6 +698,38 @@ const t=[['Strength',/\+([\d.]+) Strength/],['Attack Power',/\+([\d.]+) Attack P
 $('tot').innerHTML=t.map(([n,r],k)=>`<div><b>${Math.round(10*flat.reduce((a,f)=>a+ +(piece(...f)[9].match(r)?.[1]||0),0))/10}${k==2||k==3?'%':''}</b>${n}</div>`).join('');
 $('sn').textContent=cur==0&&live?.gear?'What you were wearing at your last game save, '+when(live.at)+'.':S[cur][1];$('sets').innerHTML=S.map((x,k)=>`<button type="button" data-i="${k}" aria-pressed="${k==cur}">${e(x[0])}</button>`).join('');[...$('m').children].forEach(c=>c.classList.toggle('on',c.id==sl(slot)))};doll();
 tell();$('lists').addEventListener('change',()=>tell());
+// item tooltip: hover a piece of gear to see its stats. Stats come from your save, or from the ranked lists for pieces you don't own
+{const tip=document.body.appendChild(Object.assign(document.createElement('div'),{id:'itip',hidden:true}));tip.setAttribute('role','tooltip');
+const SN={Rings:'Finger',Trinkets:'Trinket',Wrists:'Wrist',Shoulders:'Shoulder','Main hand':'Main Hand','Off hand':'Off Hand'};
+const mine=id=>{for(const [w,v] of [['Worn now',live?.worn],['In your bags',live?.bags],['In your bank',live?.bank]])for(const t of v&&typeof v=='object'?Object.values(v):[]){const o=read(t);if(o?.id==id)return {o,w,fx:String(t).split('|')[5]=='fx'}}};
+const html=(id,link)=>{const d=D.find(d=>d[1].some(x=>x[7]==id)||d[2].some(m=>m[4]==id)),x=d?.[1].find(x=>x[7]==id)||Object.values(X).find(x=>x[7]==id),m=d?.[2].find(m=>m[4]==id),h=mine(id),g=Object.entries(live?.gear||{}).find(([,v])=>v?.id==id),s=h?.o.s;
+const name=h?.o.name||x?.[0]||m?.[0]||g?.[1].name;if(!name)return '';
+const q=h?.o.q||x?.[8]||m?.[5]||g?.[1].quality||2,k=(h?.w=='Worn now'?h.o.k:d?.[0]||h?.o.k||g?.[0]||'').replace(/\d$/,''),L=[],E=h&&EI[enOf({id,en:h.o.en})],add=(t,c)=>L.push(`<div${c?` class="${c}"`:''}>${e(t)}</div>`);
+if(G.i[id]?.a&&!h)add('Binds when equipped');if(k)add(SN[k]||k);
+if(s){if(s.dps)L.push(`<div class="two"><span>${s.dps} damage per second</span>${s.speed?`<span>Speed ${s.speed.toFixed(2)}</span>`:''}</div>`);if(s.armor)add(s.armor+' Armor');
+[['str','Strength'],['agi','Agility'],['sta','Stamina']].forEach(([a,b])=>s[a]&&add(`+${s[a]} ${b}`));if(E)add('Enchanted: '+E[0],'gr');
+if(s.crit)add(`Equip: Improves your chance to get a critical strike by ${s.crit}%.`,'gr');if(s.hit)add(`Equip: Improves your chance to hit by ${s.hit}%.`,'gr');if(s.ap)add(`Equip: +${s.ap} Attack Power.`,'gr');
+if(h.fx)add("Also has an effect that your save doesn't describe.",'dim')}
+else{const t=x?.[9]||m?.[6]||'';if(t)String(t).split(/, (?=[+\d])/).forEach(y=>add(y));else if(link&&(!x||window.$WowheadPower))return '';else add("I don't have this piece's stats.",'dim')}
+const v=x?.[5]??m?.[3]??(h&&!h.o.fx?h.o.v:null);if(v>0)add(`Fury score: ${(+v).toFixed(1)}`,'go');
+if(h)add(h.w);if(x?.[1])add('From: '+x[1].split(' · ')[0]);
+return `<b class="n${q}">${e(name)}</b>${L.join('')}`};
+const root=document.documentElement;let cur0=0,own0=null,mx=0,my=0,tick=0;
+const hide=()=>{tip.hidden=true;own0?.removeAttribute('aria-describedby');own0=null;cur0=0;root.classList.remove('tipon','tiptx')};
+const place=(x,y)=>{const w=tip.offsetWidth,h=tip.offsetHeight,W=root.clientWidth;let l=x+16;if(l+w>W-8)l=x-w-16;tip.style.left=Math.max(8,Math.min(l,W-w-8))+'px';tip.style.top=Math.max(8,Math.min(y+14,innerHeight-h-8))+'px'};
+const show=(id,link,x,y,tx)=>{if(id!==cur0){hide();const t=html(id,link);if(!t)return;tip.innerHTML=t;tip.hidden=false;cur0=id;root.classList.add('tipon')}root.classList.toggle('tiptx',!!tx);place(x,y)};
+// every gear name the page knows, so names in plain text work too
+let NM,RX,seen0;const names=()=>{if(NM&&seen0===live)return;seen0=live;NM={};const put=(n,i)=>{if(n&&i&&String(n).length>4)NM[n]??=+i};D.forEach(d=>{d[1].forEach(x=>put(x[0],x[7]));d[2].forEach(m=>put(m[0],m[4]))});Object.values(X).forEach(x=>put(x[0],x[7]));
+Object.values(live?.gear||{}).forEach(x=>put(x?.name,x?.id));[live?.worn,live?.bags,live?.bank].forEach(v=>items(v).forEach(x=>put(x.name,x.id)));
+RX=new RegExp(Object.keys(NM).sort((a,b)=>b.length-a.length).map(n=>n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g')};
+const word=(x,y)=>{const c=document.caretPositionFromPoint?.(x,y),r=c?null:document.caretRangeFromPoint?.(x,y),n=c?c.offsetNode:r?.startContainer,o=c?c.offset:r?.startOffset;if(n?.nodeType!=3||n.parentElement?.closest('textarea,input,#itip'))return 0;names();
+for(const m of n.data.matchAll(RX)){if(o<m.index||o>m.index+m[0].length)continue;const g=document.createRange();g.setStart(n,m.index);g.setEnd(n,m.index+m[0].length);if([...g.getClientRects()].some(b=>x>=b.left-1&&x<=b.right+1&&y>=b.top&&y<=b.bottom))return NM[m[0]]}return 0};
+const look=()=>{tick=0;const t=document.elementFromPoint(mx,my);if(!t)return hide();const a=t.closest('a[href*="item="]');if(a){const id=+/item=(\d+)/.exec(a.href)?.[1];show(id,1,mx,my);if(cur0!=id)hide();return}
+const w=word(mx,my);if(w)return show(w,0,mx,my,!t.closest('button,a,summary,label'));
+const el=t.closest('[data-pic]')||t.closest('.sl,.es'),id=el&&+(el.dataset.pic||el.querySelector('[data-pic]')?.dataset.pic);id?show(id,0,mx,my):cur0&&hide()};
+document.addEventListener('pointermove',v=>{if(v.pointerType!='mouse')return;mx=v.clientX;my=v.clientY;tick||=requestAnimationFrame(look)});
+document.addEventListener('focusin',v=>{const el=v.target.closest?.('.sl,a[href*="item="]');if(!el||!el.matches(':focus-visible'))return hide();const r=el.getBoundingClientRect(),id=el.matches('a')?+/item=(\d+)/.exec(el.href)?.[1]:+el.querySelector('[data-pic]')?.dataset.pic;if(id)show(id,el.matches('a'),r.right,r.top);if(cur0){own0=el;el.setAttribute('aria-describedby','itip')}});
+document.addEventListener('focusout',hide);root.addEventListener('pointerleave',hide);addEventListener('scroll',hide,{passive:true});addEventListener('hashchange',hide);document.addEventListener('keydown',v=>{if(v.key=='Escape')hide()})}
 showOwned();$('sets').addEventListener('click',v=>{const b=v.target.closest('[data-i]');if(!b)return;cur=+b.dataset.i;doll();$('sets').children[cur].focus()});
 $('doll').addEventListener('click',v=>{const b=v.target.closest('[data-s]');if(!b)return;slot=b.dataset.s;const k=[...$('doll').querySelectorAll('.sl')].indexOf(b);doll();$('doll').querySelectorAll('.sl')[k].focus({preventScroll:true});if(innerWidth<=1020||!$('m').classList.contains('one'))$(sl(slot)).scrollIntoView()});
 const KB=[['1','Whirlwind','Health potion',2],['2','Bloodthirst','Battle Shout',1],['3','Charge or Intercept macro','Recklessness',1],['4','Death Wish','Victory Rush',1],['5','Berserker Rage',''],['Q'],['W'],['E'],['R','Pummel','',1],['T','Reckless Swings','',1],['A','Overpower macro','',1],['S'],['D'],['F','Execute',''],['G','Hamstring','Rend',1],['Z','Battle Stance','',1],['X','Bloodrage',''],['C','Berserker Stance','',1],['V','Shield swap macro','Shield Wall macro',1]];
